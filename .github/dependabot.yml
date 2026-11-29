@@ -1,12 +1,39 @@
+# ⚠️ 配布物です。正本は GIGAyama.github.io/standards/github/dependabot-actions.yml。
+#    ここを直しても次の配布で戻り、ほかのリポジトリにも届きません。
+#    このリポジトリだけ変えたいときは、standards-map.json の unmanaged に
+#    理由つきで宣言してから書き替えてください。
+#
+# 依存の更新を「たまらない形」で受け取るための設定（GitHub Actions だけ）。
+#
+# npm を見ないのは、次のどちらかのため（初めて配ったときに、配る道具が選んだ）。
+#   ・実行時の依存を持たない
+#   ・依存から作った生成物（vendor_*.html など）をコミットしていて、
+#     版だけを上げる Dependabot の PR は、生成物の検査で必ず赤くなる
+# npm も見るようにしたいときは、standards-map.json のこの行の canonical を
+# github/dependabot-npm.yml に書き替えて配りなおす。
+#
+# 2026-11-28 に数えたら、艦隊の 36 本に Dependabot の PR が 144 本たまっていた。
+# 依存 1 つにつき PR が 1 本立ち、誰もマージせず、知らされもしないまま積もっていた。
+#
+#   ・ひと月ぶんを、種類ごとに 1 本の PR に束ねる（groups）
+#   ・メジャー更新は別の 1 本に束ねる。人が見てからマージする
+#   ・出てから 7 日たった版だけを受け取る（cooldown）
+#
+# 緑の PR は、ポータルの夜の見まわり（fleet-prs.yml → tools/fleet-prs.mjs）が
+# 自動でマージする。マージするのはメジャーでない・CI が緑・main に追いついている
+# ものだけで、残りは Issue 1 本で人に知らせる。
 version: 2
-
 updates:
-  # このリポジトリは npm に依存していない（GAS + 素の HTML/JS）。
-  # 更新対象は GitHub Actions 自体のみ。
-  # 学校での利用中に壊れると復旧が難しいため、通知は月1回にまとめる。
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "monthly"
-    labels:
-      - "dependencies"
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      actions-major:
+        patterns: ["*"]
+        update-types: [major]

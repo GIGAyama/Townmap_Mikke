@@ -67,6 +67,10 @@
     {
       "canonical": "agents/hooks/remind-changelog.mjs",
       "local": ".claude/hooks/remind-changelog.mjs"
+    },
+    {
+      "canonical": "github/dependabot-actions.yml",
+      "local": ".github/dependabot.yml"
     }
   ],
   "dirs": [
