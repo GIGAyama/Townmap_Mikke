@@ -77,10 +77,50 @@ export function availableChecks(root, deps = {}) {
   return out;
 }
 
+/**
+ * 画面を直したときに走らせる「実ブラウザで測る」道具（実在するものだけ）。
+ *
+ * ⚠️ 2026-11-29 に、10 本に手書きの測る道具があり、34 本には無かった。
+ *    正本のスキル（giga-measure）を配ったが、スキルは呼ばれたときしか読まれない。
+ *    画面を直したセッションの初めに、在ることだけは知らせる。
+ * ⚠️ 開くページが無いリポジトリ（GAS だけのもの・index.html が無いもの）では出さない。
+ *    出すと、走らせて「測れなかった」で終わる案内になる。
+ */
+export function availableMeasures(root, deps = {}) {
+  const { exists = fs.existsSync, read = fs.readFileSync } = deps;
+  const has = (p) => exists(path.join(root, p));
+  let scripts = {};
+  if (has('package.json')) {
+    try { scripts = JSON.parse(read(path.join(root, 'package.json'), 'utf8')).scripts || {}; }
+    catch { scripts = {}; }
+  }
+  const out = [];
+  const canOpen = !has('appsscript.json')
+    && (has('index.html') || has('docs/index.html') || has('dist/index.html') || Boolean(scripts.build));
+  const tool = ['standards/skills/giga-measure/scripts/measure-ui.mjs', '.claude/skills/giga-measure/scripts/measure-ui.mjs']
+    .find((p) => has(p));
+  if (tool && canOpen) out.push(`node ${tool}    ★ 測ったら画面写真も開いて見ること`);
+  /* リポジトリ独自の道具は、そのアプリの画面の辿り方を知っている */
+  for (const name of Object.keys(scripts).filter((k) => /^measure(:|$)/.test(k)).sort()) out.push(`npm run ${name}`);
+  return out;
+}
+
 /** 文脈に入れる文面。無いなら黙る（空文字を返す） */
 export function announcement(root, deps = {}) {
   const checks = availableChecks(root, deps);
-  if (checks.length === 0) return '';
+  const measures = availableMeasures(root, deps);
+  if (checks.length === 0 && measures.length === 0) return '';
+  const measureLines = measures.length ? [
+    '',
+    '## 画面を直したら（実ブラウザで測る）',
+    '',
+    '```bash',
+    ...measures,
+    '```',
+    '',
+    '終わり方 2（測れなかった）は合格ではありません。',
+  ] : [];
+  if (checks.length === 0) return measureLines.slice(1).join('\n');
   return [
     '## このリポジトリで実際に走る検査（実在を確認したものだけ）',
     '',
@@ -94,6 +134,7 @@ export function announcement(root, deps = {}) {
     '検査は**直し終わってから**走らせます。途中で通しても、そのあとの 1 行で',
     '崩れます。とくに SW の版は配信物の中身から作るので、最後に 1 文字',
     '直しただけで合わなくなり、CI で初めて赤くなります。',
+    ...measureLines,
   ].join('\n');
 }
 

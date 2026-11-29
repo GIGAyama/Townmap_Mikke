@@ -133,6 +133,14 @@
     {
       "canonical": "skills/giga-changelog",
       "local": ".agents/skills/giga-changelog"
+    },
+    {
+      "canonical": "skills/giga-measure",
+      "local": ".claude/skills/giga-measure"
+    },
+    {
+      "canonical": "skills/giga-measure",
+      "local": ".agents/skills/giga-measure"
     }
   ]
 }
