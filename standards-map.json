@@ -71,6 +71,10 @@
     {
       "canonical": "github/dependabot-actions.yml",
       "local": ".github/dependabot.yml"
+    },
+    {
+      "canonical": "agents/rules/gigaschool-operations.md",
+      "local": ".agents/rules/gigaschool-operations.md"
     }
   ],
   "dirs": [
