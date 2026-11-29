@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isBuildEntry, DEFAULT_TAP_MIN_PX, VIEWPORTS, declaredHosts, ignoredError, isGasApp, pickRoot, resolveTapMin, summarize, undeclared,
+  browserCandidates, ignoreRules, isBuildEntry, DEFAULT_TAP_MIN_PX, VIEWPORTS, declaredHosts, ignoredError, isGasApp, pickRoot, resolveTapMin, summarize, undeclared,
 } from './measure-lib.mjs';
 
 /* files: 在るファイルの一覧（配列）か、{ パス: 中身 }。pkg は package.json の中身 */
@@ -119,4 +119,29 @@ test('開けていないときに、どこを開いたかを言わない', () =>
   const out = summarize({ tapMin, viewports: [], notMeasured: ['Google Apps Script のアプリは、手元では開けません'] });
   assert.doesNotMatch(out.lines[0], /を配って開いた/);
   assert.equal(out.code, 2);
+});
+
+test('ブラウザの候補: 環境変数で名指しされたもの、環境に入っているもの（在るものだけ）', () => {
+  const have = new Set(['/x/chrome', '/pw/chromium', '/pw/chromium-1243/chrome-linux64/chrome']);
+  const got = browserCandidates({ CHROMIUM_PATH: '/x/chrome', PLAYWRIGHT_BROWSERS_PATH: '/pw' }, {
+    exists: (p) => have.has(p),
+    readdir: () => ['chromium-1243', 'ffmpeg-1011'],
+  });
+  assert.deepEqual(got, ['/x/chrome', '/pw/chromium', '/pw/chromium-1243/chrome-linux64/chrome']);
+});
+
+test('理由つきの除外: 理由の無い行・種類の違う行は使わない。外したものは記録に出す', () => {
+  const config = { measure: { ignore: [
+    { kind: 'contrast', selector: '#start-count', reason: 'グラデーションの暗い端で測っている。実際の画素は 5.30:1' },
+    { kind: 'contrast', selector: '#no-reason' },
+    { kind: 'color', selector: '#bad-kind', reason: 'x' },
+  ] } };
+  assert.equal(ignoreRules(config).length, 1);
+  const contrast = (selector) => ({ selector, text: 'x', ratio: 3.1, required: 4.5, color: '#999', background: '#fff' });
+  const out = summarize({ root: '.', tapMin, config, viewports: [view({ scan: scan({ contrast: [contrast('div > #start-count'), contrast('#no-reason')] }) })] });
+  const text = out.lines.join('\n');
+  assert.equal(out.findings, 1);
+  assert.match(text, /#no-reason/);
+  assert.match(text, /理由つきで外したもの 1 件[\s\S]*#start-count — グラデーション/);
+  assert.equal(out.code, 1);
 });

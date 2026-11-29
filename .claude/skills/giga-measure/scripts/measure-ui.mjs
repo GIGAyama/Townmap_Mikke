@@ -27,7 +27,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanPage } from './inpage.mjs';
 import {
-  VIEWPORTS, declaredHosts, ignoredError, isGasApp, pickRoot, readConfig, resolveTapMin, summarize, undeclared,
+  VIEWPORTS, browserCandidates, declaredHosts, ignoredError, isGasApp, pickRoot, readConfig, resolveTapMin, summarize, undeclared,
 } from './measure-lib.mjs';
 
 const CSP_TEXT = /Content Security Policy|Refused to (load|execute|apply|connect|frame)/i;
@@ -85,8 +85,8 @@ function serve(root) {
 
 async function launch(chromium) {
   try { return await chromium.launch(); } catch (first) {
-    for (const p of [process.env.CHROME_PATH, '/opt/pw-browsers/chromium'].filter(Boolean)) {
-      try { if (fs.existsSync(p)) return await chromium.launch({ executablePath: p }); } catch { /* 次を試す */ }
+    for (const p of browserCandidates()) {
+      try { return await chromium.launch({ executablePath: p }); } catch { /* 次を試す */ }
     }
     throw first;
   }
@@ -153,10 +153,10 @@ async function main(argv) {
   const repoDir = process.cwd();
   const config = readConfig(repoDir);
   const tapMin = resolveTapMin({ cli: opts.tapMin, config });
-  const report = { repo: path.basename(repoDir), tapMin, viewports: [], notMeasured: [] };
+  const report = { repo: path.basename(repoDir), tapMin, config, viewports: [], notMeasured: [] };
   const finish = () => {
     const out = summarize(report);
-    if (opts.json) console.log(JSON.stringify({ ...report, code: out.code }, null, 2));
+    if (opts.json) console.log(JSON.stringify({ ...report, config: undefined, code: out.code }, null, 2));
     else for (const l of out.lines) console.log(l);
     return out.code;
   };

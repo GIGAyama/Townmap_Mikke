@@ -104,6 +104,19 @@ test('タップ領域: 小さいものだけを出す。使えないもの・見
   assert.equal(r.checked.taps, 5);
 });
 
+test('タップ領域: pointer-events: none の中のボタンは押せないので数えない（文字は測る）', async () => {
+  /* 2026-11-30、KAKE_Master の後ろに重ねた飾りのカードの中のボタン（41×41）を数えていた */
+  const r = await measure(page(`
+    <div id="behind" style="pointer-events:none">
+      <button id="ghost" style="width:20px;height:20px;color:#999;background:#fff">x</button>
+    </div>
+    <button id="real" style="width:20px;height:20px">y</button>`));
+  assert.deepEqual(sel(r.taps), ['#real']);
+  assert.equal(r.checked.taps, 1);
+  // 押せなくても見えている字は読まれる。コントラストからは外さない
+  assert.ok(r.contrast.some((c) => c.selector.includes('#ghost')), JSON.stringify(r.contrast));
+});
+
 test('タップ領域: 既定の遊びは 0.5px。tapSlackPx で変えられ、閾値を渡し忘れたら止まる', async () => {
   const doc = page(`
     <button id="a" style="width:43.6px;height:43.6px">a</button>

@@ -306,6 +306,10 @@ export function scanPage(opts) {
   let tapCount = 0;
   for (const el of document.querySelectorAll(TAP)) {
     if (!visible(el) || isDisabled(el) || inSentence(el)) continue;
+    /* pointer-events: none の要素は、押しても届かない（親から受けついだものも含む）。
+       2026-11-30、KAKE_Master で後ろに重ねた飾りのカードの中のボタンを数えていた。
+       ⚠️ 文字のコントラストのほうでは外さない。押せなくても、見えて読まれる */
+    if (getComputedStyle(el).pointerEvents === 'none') continue;
     const r = el.getBoundingClientRect();
     let w = r.width, h = r.height;
     /* 見た目は小さいまま、疑似要素で当たり判定だけ広げる形（Part I §2-9 の .tap-44）。
