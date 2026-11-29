@@ -1,14 +1,11 @@
 # GIGAスクール Webアプリ開発・運用基準 (Workspace Rules)
 
-本ワークスペース（`GIGAyama.github.io`）および傘下の全GIGAスクールWebアプリ群における開発・保守ルールです。
-Antigravity（Gemini）および Claude Code の双方が共通して遵守すべき最高位の行動原則を定めます。
+`GIGAyama.github.io` と傘下の GIGAスクール Webアプリ群で、Antigravity（Gemini）と
+Claude Code の双方が守る最高位の原則です。全体の設計と障害の教訓は
+`GIGAyama.github.io/docs/architecture/SYSTEM_MASTER.md` にあります。
 
-※ システム全体の詳細設計・障害教訓・データフローについては、必ず
-`GIGAyama.github.io/docs/architecture/SYSTEM_MASTER.md` を参照してください。
-
-⚠️ この文書の正本は `GIGAyama.github.io/standards/agents/rules/gigaschool-standards.md`
-です。各リポジトリの `.agents/rules/` にあるものは配布された写しなので、
-**直接編集しても他のリポジトリには届きません。** 直すときは正本を直し、
+⚠️ 正本は `GIGAyama.github.io/standards/agents/rules/`。各リポジトリの `.agents/rules/` は
+配布された写しなので、**直接直しても他のリポジトリには届きません。** 正本を直し、
 `node tools/distribute.mjs` で配ってください。
 
 ---
@@ -50,81 +47,11 @@ Antigravity（Gemini）および Claude Code の双方が共通して遵守す�
 
 ---
 
-## 4. AI開発エージェント共通コマンド・チェック手順
+## 4. 検査と更新ログ（手順の全文は別ファイル）
 
-コミット・PR作成前に、**そのリポジトリに在るものだけ**を必ずパスさせること。
-無いものを走らせて ENOENT で止まるのは「検査に通っていない」であって
-「検査が無い」ではない。まず `package.json` の `scripts` を見て、在るものを走らせる。
-
-| 何を見るか | コマンド | 在る場所 |
-| --- | --- | --- |
-| 単体テスト | `npm test`（無ければ `node --test`） | `scripts.test` のあるリポジトリ |
-| 品質ゲート | `npm run check` | `scripts.check` のあるリポジトリ |
-| SW版数整合性 | `node tools/build-sw.mjs --check` | `tools/build-sw.mjs` が `--check` を持つリポジトリのみ |
-| 正本整合性 | 下記 | 全リポジトリ |
-
-⚠️ **`--check` を持たない `build-sw.mjs` がある。** 手書きのものや、正本が古いまま
-配られたものがそれで、渡しても黙って無視して **`dist/sw.js` を書き換える**。
-検査のつもりが作業ツリーを変え、しかもレビューでは「検査は通った」と読まれる。
-SessionStart のフック（`announce-checks.mjs`）は中身を見て、受けつけるものだけを
-案内する。案内に出ていなければ、そのリポジトリでは走らせない。
-
-⚠️ **検査は、直し終わってから走らせる。** SW の版は配信物の中身から作るので、
-検査を通したあとに 1 文字直すだけで合わなくなる。手元では緑のまま、CI で初めて
-赤くなる形になる。
-
-### 正本整合性検査（check-drift）の走らせ方
-
-⚠️ **配布先のリポジトリに `standards/` は無い。** 正本はポータル
-（`GIGAyama.github.io`）だけが持つ。`node standards/check-drift.mjs` と打っても
-配布先では必ず ENOENT で落ちる。
-
-- **配布先（アプリのリポジトリ）**: ポータルを隣に置いてから、その正本を指して走らせる。
-
-  ```bash
-  node ../GIGAyama.github.io/standards/check-drift.mjs \
-       --standards ../GIGAyama.github.io/standards
-  ```
-
-  CI は同じことを `.standards-src` へチェックアウトして行っている
-  （`.github/workflows/*.yml` の drift ジョブ）。
-
-- **ポータル自身**: `node standards/check-drift.mjs --standards standards`
-
-`--standards` は必須。省くと使い方を出して exit 2 で終わる。
-
----
-
-## 5. 更新ログ (Changelog)
-
-**使う人から見て何かが変わる直しをしたら、コミットする前に
-`docs/CHANGELOG.md` へ 1 行足すこと。**
-
-```md
-## 2026-08-31
-- 写真の上限をなくしました
-- 音が出ない端末があったのを直しました
-```
-
-- 日付の見出しは `## YYYY-MM-DD`。**この形でないと機械が拾わず、黙って消える**
-- 書いたものは `giga-school.com` のトップ（更新したこと）と紹介ページ・
-  使い方マニュアルに、先生と子どもが読む文としてそのまま出る
-- 書き方の正本は `giga-changelog` スキル（`.claude/skills/giga-changelog/SKILL.md`）
-- 検査: `node .claude/skills/giga-changelog/scripts/lint-changelog.mjs docs/CHANGELOG.md`
-
-⚠️ **コミットの題（`feat:` / `fix:` …）を貼らないこと。** ここに書くのは
-「使う人から見て何が変わったか」であって、リポジトリで何をしたかではない。
-正本を配る仕組みが同じ `chore(gate)` を 42 本へ撒くので、コミットから作ると
-紹介ページに「秘密の直書きの検査を入れる」が並ぶ。使う先生から見れば、
-アプリは何も変わっていない。**それを分けられるのは書いた本人だけ。**
-
-⚠️ **使う人から見て何も変わらない直し（CI・検査・道具・正本の同期）には、
-書かないこと。** 書く必要が無いときに書くと、更新ログそのものが読まれなくなる。
-
-⚠️ **あとでまとめて書かない。** 直したその場で 1 行足す。あとから書こうとすると
-コミットの題を見ながら書くことになり、使う人の言葉に翻訳できなくなる。
-
-Claude Code では `remind-changelog.mjs`（PreToolUse）が、書き忘れたまま
-コミットしようとしたときに**1 回だけ**止める。止まったら、書くか、
-「使う人から見て何も変わらない」と判断してもう一度同じコマンドを走らせる。
-**Antigravity には hook が無いので、この節がそのまま担保になる。**
+- コミット・PR の前に、**そのリポジトリに在る**検査だけを、**直し終わってから**通す
+  （Claude Code では、実在する検査をセッションの初めに `announce-checks.mjs` が並べる）。
+- 使う人から見て何かが変わる直しは、コミットの前に `docs/CHANGELOG.md` へ 1 行足す
+  （書き方は `giga-changelog` スキル。書き忘れは `remind-changelog.mjs` が 1 回止める）。
+- 走らせ方・書き方の全文は `.agents/rules/gigaschool-operations.md`。
+  **コミットや PR の前に、一度読むこと。**
