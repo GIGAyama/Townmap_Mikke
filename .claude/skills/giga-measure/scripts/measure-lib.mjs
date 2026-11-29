@@ -117,6 +117,42 @@ export function undeclared(urls, pageOrigin, allowed) {
   return [...found].map(([host, url]) => ({ host, url }));
 }
 
+/**
+ * Playwright の既定でブラウザを起こせなかったときに試す実行ファイル。
+ * ⚠️ リポジトリが自分の playwright を持っていると、その版が探すブラウザと、
+ *    環境に入っているブラウザの版が食い違って起動できない（2026-11-30 に 2 本で起きた）。
+ *    そのときは、環境に入っているブラウザを名指しで起こす。
+ */
+export function browserCandidates(env = process.env, { exists = fs.existsSync, readdir = fs.readdirSync } = {}) {
+  const out = [env.CHROME_PATH, env.CHROMIUM_PATH].filter(Boolean);
+  const root = env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
+  for (const link of ['chromium', 'chromium_headless_shell']) out.push(path.join(root, link));
+  let dirs = [];
+  try { dirs = readdir(root).sort().reverse(); } catch { /* 無い環境もある */ }
+  for (const d of dirs) {
+    for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome', 'chrome-headless-shell-linux64/chrome-headless-shell']) {
+      if (/^chromium(_headless_shell)?-\d+$/.test(d)) out.push(path.join(root, d, rel));
+    }
+  }
+  return [...new Set(out)].filter((p) => exists(p));
+}
+
+/**
+ * 判定ちがいとわかっているものを、理由つきで外す（quality.config.json の measure.ignore）。
+ *   { "kind": "contrast" | "tap" | "overflow", "selector": "#start-count", "reason": "…" }
+ * selector は、見つかったものの selector の末尾と一致したものを外す。
+ * ⚠️ reason の無い行は使わない（理由の無い除外は、測っていないのと同じになる）。
+ */
+export function ignoreRules(config) {
+  const rows = Array.isArray(config?.measure?.ignore) ? config.measure.ignore : [];
+  return rows.filter((r) => r && typeof r.selector === 'string' && r.selector.trim()
+    && typeof r.reason === 'string' && r.reason.trim()
+    && ['contrast', 'tap', 'overflow'].includes(r.kind));
+}
+export function isIgnored(kind, selector, rules) {
+  return rules.some((r) => r.kind === kind && String(selector).endsWith(r.selector.trim()));
+}
+
 /** 既知の害の無いエラーとして quality.config.json の measure.ignoreErrors（正規表現）に書いたものか */
 export function ignoredError(message, config) {
   const pats = Array.isArray(config?.measure?.ignoreErrors) ? config.measure.ignoreErrors : [];
@@ -150,15 +186,17 @@ export function summarize(report) {
     if (!m.has(key)) m.set(key, { text, views: [] });
     if (!m.get(key).views.includes(view)) m.get(key).views.push(view);
   };
+  const rules = ignoreRules(report.config);
+  const ignored = new Set();
   for (const v of views) {
     const tag = `${v.name}${v.colorScheme === 'dark' ? '（暗）' : ''}`;
     lines.push('', `■ ${v.label ?? v.name}${v.colorScheme === 'dark' ? '・暗い配色' : ''}`
       + (v.scan ? `  タップ ${v.scan.checked?.taps ?? 0} 個・文字 ${v.scan.checked?.texts ?? 0} か所を見た` : '')
       + (v.screenshot ? `\n  画面写真: ${v.screenshot}` : ''));
     const s = v.scan ?? {};
-    for (const t of s.taps ?? []) note(CATS[0], `${t.selector}|${t.label}`, `${t.selector}「${t.label}」 ${Math.round(t.width)}×${Math.round(t.height)}px`, tag);
-    for (const c of s.contrast ?? []) note(CATS[1], `${c.selector}|${c.text}`, `${c.selector}「${c.text}」 ${c.ratio}（${c.required} 以上が要る） 文字 ${c.color} / 背景 ${c.background}`, tag);
-    for (const o of s.overflow?.offenders ?? []) note(CATS[2], o.selector, `${o.selector}（右端 ${Math.round(o.right)}px / 画面 ${s.overflow.clientWidth}px）`, tag);
+    for (const t of s.taps ?? []) if (isIgnored('tap', t.selector, rules)) ignored.add(`tap ${t.selector}`); else note(CATS[0], `${t.selector}|${t.label}`, `${t.selector}「${t.label}」 ${Math.round(t.width)}×${Math.round(t.height)}px`, tag);
+    for (const c of s.contrast ?? []) if (isIgnored('contrast', c.selector, rules)) ignored.add(`contrast ${c.selector}`); else note(CATS[1], `${c.selector}|${c.text}`, `${c.selector}「${c.text}」 ${c.ratio}（${c.required} 以上が要る） 文字 ${c.color} / 背景 ${c.background}`, tag);
+    for (const o of s.overflow?.offenders ?? []) if (isIgnored('overflow', o.selector, rules)) ignored.add(`overflow ${o.selector}`); else note(CATS[2], o.selector, `${o.selector}（右端 ${Math.round(o.right)}px / 画面 ${s.overflow.clientWidth}px）`, tag);
     for (const e of v.errors ?? []) note(CATS[3], e, e, tag);
     for (const e of v.csp ?? []) note(CATS[4], e, e, tag);
     for (const e of v.external ?? []) note(CATS[5], e.host, `${e.host}  ${e.url}`, tag);
@@ -169,6 +207,11 @@ export function summarize(report) {
     if (!m.size) continue;
     findings += m.size;
     lines.push('', `${cat}（${m.size} 件）`, ...[...m.values()].map((f) => `  ${f.text}  [${f.views.join('・')}]`));
+  }
+  if (ignored.size) {
+    lines.push('', `（理由つきで外したもの ${ignored.size} 件。quality.config.json の measure.ignore）`,
+      ...rules.filter((r) => [...ignored].some((k) => k.startsWith(r.kind) && k.endsWith(r.selector.trim())))
+        .map((r) => `  ${r.kind} ${r.selector} — ${r.reason}`));
   }
   if (notMeasured.length) lines.push('', `⛔ 測れなかったもの（${notMeasured.length} 件）。合格ではありません`, ...notMeasured.map((m) => `  ${m}`));
   const code = notMeasured.length ? 2 : (findings ? 1 : 0);
