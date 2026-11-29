@@ -137,6 +137,8 @@ ENOENT で落ちる。
 ## 3. UI/UX設計ガイドライン（児童目線テンプレート）
 
 1. **タッチ領域**: 全てのボタン・インタラクティブ要素は `min-width: 48px; min-height: 48px;` を適用。
+   画面の実測（`giga-measure` スキル）の下限も 48 にするため、`quality.config.json` に
+   `"measure": { "tapMinPx": 48 }` を書く（書かないと既存のアプリと同じ 44 で測る）。
 2. **文字・フォント**:
    - `font-family: system-ui, -apple-system, sans-serif, "Hiragino Kaku Gothic ProN", "Meiryo";`（外部Webフォント禁止）。
    - 漢字には `<ruby>漢字<rt>かんじ</rt></ruby>` を付与。

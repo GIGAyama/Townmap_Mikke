@@ -30,6 +30,7 @@ Antigravity（Gemini）および Claude Code の両環境で動作する、GIGA�
 | 項目 | 実際に見ているもの |
 | :--- | :--- |
 | タッチ領域・ルビ・`100dvh`・`prefers-reduced-motion` 等 | 各リポジトリの品質ゲート（`npm run check`／`scripts/check-project.mjs` 等） |
+| 画面の実際の見え方（描かれたボタンの大きさ・文字のコントラスト・横へのはみ出し・JS のエラー） | `giga-measure` スキル（実ブラウザで測って画面写真を撮る） |
 | SW版数整合性 | `node tools/build-sw.mjs --check`（`--check` を持つ `tools/build-sw.mjs` のあるリポジトリ） |
 | 正本とのずれ | `node …/standards/check-drift.mjs --standards …/standards` |
 

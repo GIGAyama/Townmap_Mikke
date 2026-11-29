@@ -10,6 +10,7 @@ standards/skills/
 ├── giga-manual/       使い方マニュアル（docs/manual/manual.md）を書く
 ├── giga-scaffold/     GIGAスクールWebアプリの新規立ち上げ・スキャフォールディング
 ├── giga-reviewer/     Zero-CDN、Zero-PII、児童UI/UX、SW版数の一括品質検査
+├── giga-measure/      画面を実ブラウザで測る（タップ領域・コントラスト・はみ出し・エラー・外への通信）と画面写真
 └── giga-fleet/        艦隊 42 本の状態をまとめて調べ、次に直すものを出す
 ```
 
