@@ -29,7 +29,13 @@
  */
 var GigaGemini = (function () {
   var DEFAULTS = {
-    model: 'gemini-2.0-flash',
+    // ⚠️ 特定の版（gemini-2.0-flash など）を書かないこと。Google は版を順に終わらせる。
+    //    gemini-2.0-flash は 2026-06-01 に終わり、モデル名を渡していなかったアプリの AI が、
+    //    だれも気づかないまま止まっていた（2026-12 に見つかった）。
+    //    gemini-flash-latest は「その時点でいちばん新しい Flash」を指す公式の別名。
+    //    いまの Flash は答える前に考える。考えた分も maxOutputTokens に数えるので、
+    //    上限を渡すときは、ほしい字数の何倍も広くとること（100 では答えが空になる）。
+    model: 'gemini-flash-latest',
     maxAttempts: 3,        // 初回 + 最大2回の再試行
     baseDelayMs: 1000,     // 1s → 2s → 4s
     apiVersion: 'v1beta',
@@ -72,23 +78,51 @@ var GigaGemini = (function () {
     return body;
   }
 
+  /**
+   * 送る前に、temperature・topP・topK を外す。
+   * いまの Flash は、渡されても黙って無視する。そして「これから出る版では HTTP 400 になる」と
+   * Google が書いている（https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6）。
+   * モデルは別名で呼ぶので、版が切りかわった日に、渡しているアプリだけが突然止まる。
+   * ⚠️ 呼び出し側から渡されたものは書きかえない（同じ設定を何度も使い回すため）。
+   */
+  var SAMPLING = ['temperature', 'topP', 'topK', 'top_p', 'top_k'];
+  function toPayload(body) {
+    var g = body && body.generationConfig;
+    if (!g) return JSON.stringify(body);
+    var copy = {};
+    for (var k in body) copy[k] = body[k];
+    copy.generationConfig = {};
+    for (var n in g) if (SAMPLING.indexOf(n) === -1) copy.generationConfig[n] = g[n];
+    return JSON.stringify(copy);
+  }
+
   function buildOptions(req) {
     if (!req.apiKey) throw new Error('BAD_INPUT: Gemini APIキーが設定されていません。設定画面から保存してください');
     return {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-goog-api-key': req.apiKey },
-      payload: JSON.stringify(buildBody(req)),
+      payload: toPayload(buildBody(req)),
       muteHttpExceptions: true,
     };
   }
 
-  /** 応答 JSON から本文テキストを取り出す。取れなければ null。 */
+  /**
+   * 応答 JSON から本文テキストを取り出す。取れなければ null。
+   * ⚠️ parts[0] だけを見ないこと。考えてから答えるモデルは、答えをいくつかに分けて返したり、
+   *    考えた中身（thought: true）を答えの前に入れて返したりすることがある。
+   *    考えた中身を除いて、残りをつなぐ。
+   */
   function extractText(json) {
     var c = json && json.candidates && json.candidates[0];
-    var parts = c && c.content && c.content.parts;
-    var text = parts && parts[0] && parts[0].text;
-    return typeof text === 'string' ? text : null;
+    var parts = (c && c.content && c.content.parts) || [];
+    var text = null;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p || p.thought || typeof p.text !== 'string') continue;
+      text = (text === null ? '' : text) + p.text;
+    }
+    return text;
   }
 
   /** 応答コードと本文から、先生に見せる日本語のエラーを作る。 */
@@ -99,8 +133,13 @@ var GigaGemini = (function () {
       detail = (j.error && j.error.message) ? j.error.message : '';
     } catch (e) { /* JSON でないときは素の本文を使わない（長すぎるため） */ }
     if (code === 429) return new Error('AI_BUSY: AIが混み合っています。少し時間をおいて、もう一度お試しください');
+    // キーの打ちまちがいには、403 ではなく 400（API_KEY_INVALID）が返る（2027-01-01 に実際に呼んで確かめた）。
+    // 400 をまとめて「依頼の形」と言うと、先生はキーを見直さない
+    if (code === 403 || (code === 400 && /API[ _]key/i.test(body))) return new Error('AI_ERROR: Gemini APIキーが使えませんでした。設定画面でキーを確かめてください');
     if (code === 400) return new Error('AI_ERROR: AIへの依頼の形が正しくありませんでした' + (detail ? '（' + detail + '）' : ''));
-    if (code === 403) return new Error('AI_ERROR: Gemini APIキーが使えませんでした。設定画面でキーを確かめてください');
+    // 待っても直らないので「しばらくしてから」とは言わない。HTTP 404 の字は、別のモデルで
+    // 呼び直すかどうかを決めるアプリ（まなびクエスト）が見ているので、消さないこと
+    if (code === 404) return new Error('AI_ERROR: 使おうとしたAIのモデルが見つかりませんでした（HTTP 404）。提供が終わったのかもしれません。モデルの設定を確かめるか、アプリを新しい版にしてください');
     return new Error('AI_ERROR: AIとの通信に失敗しました（HTTP ' + code + '）。しばらくしてからお試しください');
   }
 
@@ -121,7 +160,7 @@ var GigaGemini = (function () {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-goog-api-key': req.apiKey },
-      payload: JSON.stringify(req.payload || buildBody(req)),
+      payload: toPayload(req.payload || buildBody(req)),
       muteHttpExceptions: true,
     };
     var maxAttempts = req.maxAttempts || DEFAULTS.maxAttempts;
@@ -177,16 +216,19 @@ var GigaGemini = (function () {
   function parseJsonText(text) {
     var cleaned = String(text == null ? '' : text).replace(/```json|```/g, '').trim();
     var start = cleaned.indexOf('{');
-    var end = cleaned.lastIndexOf('}');
-    if (start === -1 || end === -1 || end < start) {
-      var s2 = cleaned.indexOf('[');
-      var e2 = cleaned.lastIndexOf(']');
-      if (s2 === -1 || e2 === -1 || e2 < s2) {
-        throw new Error('AI_ERROR: AIの答えをJSONとして読めませんでした');
-      }
-      return JSON.parse(cleaned.slice(s2, e2 + 1));
+    var close = '}';
+    // ⚠️ いつも { から切りださないこと。答えが [{…},{…}] だと、並びの中ほどだけになって、
+    //    正しい答えなのに読めない。[ のすぐ次が { なら、外側は並びのほう。
+    var list = start === -1 ? cleaned.indexOf('[') : cleaned.search(/\[\s*\{/);
+    if (list !== -1 && (start === -1 || list < start)) {
+      start = list;
+      close = ']';
     }
-    return JSON.parse(cleaned.slice(start, end + 1));
+    var end = cleaned.lastIndexOf(close);
+    if (start !== -1 && end > start) {
+      try { return JSON.parse(cleaned.slice(start, end + 1)); } catch (e) { /* 途中で切れた答えなど。下で断る */ }
+    }
+    throw new Error('AI_ERROR: AIの答えをJSONとして読めませんでした');
   }
 
   /**
