@@ -163,7 +163,10 @@ npm test           # テストだけ
 1. 新しいスプレッドシートを作り、「拡張機能 ＞ Apps Script」を開く
 2. 既定の `コード.gs` に `Main.gs` を貼り、「＋ ＞ スクリプト」で
    **`Db.gs` / `Schema.gs` / `Tenant.gs` / `Bound.gs` / `Gemini.gs`** を足して貼る
-3. 「＋ ＞ HTML」で `App` を作り、`App.html` を貼る
+3. 「＋ ＞ HTML」で **6 つ**作り、**`App` / `vendor` / `fonts` / `css` / `app` / `giga_links`** と
+   名付けて、同じ名前の `.html` の中身を貼る。
+   `App` が残りの 5 つを読み込むので、**1 つでも欠けると画面が開きません**。
+   `App`（大文字の A）と `app`（小文字の a）は別のファイルです。大文字・小文字もこのとおりに付けてください
 4. 「プロジェクトの設定」で `appsscript.json` をエディタに出し、
    本リポジトリの **`appsscript.json`** の中身にする
 
