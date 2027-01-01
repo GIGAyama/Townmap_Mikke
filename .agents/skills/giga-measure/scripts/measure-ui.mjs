@@ -92,6 +92,23 @@ async function launch(chromium) {
   }
 }
 
+/**
+ * いちど下まで送って、上へもどす（ページの中で動く）。
+ *
+ * 下へ送るとふわっと現れるところは、現れるまで透明なので、開いただけでは測れない。
+ * ポータルのトップページは、押すところ 290 個のうち 36 個しか見ないまま
+ * 「見つかったものはありません」と出していた（2027-01-01）。
+ * 回数に上限があるのは、送るほど伸びるページで止まらなくなるのを防ぐため。
+ */
+async function showAll() {
+  const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  for (let i = 0; i < 300 && i * innerHeight * 0.8 < document.documentElement.scrollHeight; i++) {
+    scrollTo({ top: i * innerHeight * 0.8, behavior: 'instant' });
+    await drawn();
+  }
+  scrollTo({ top: 0, behavior: 'instant' });
+}
+
 async function measureOne(browser, view, { url, opts, config, tapMin, outDir }) {
   const context = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, colorScheme: view.colorScheme });
   await context.addInitScript(() => {
@@ -128,6 +145,8 @@ async function measureOne(browser, view, { url, opts, config, tapMin, outDir }) 
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(400);
     }
+    await page.evaluate(showAll);
+    await page.waitForTimeout(600);   // 現れきるのを待つ
     const shot = path.join(outDir, `${view.name}${view.colorScheme === 'dark' ? '-dark' : ''}.png`);
     await page.screenshot({ path: shot });
     result.screenshot = shot;
@@ -203,7 +222,9 @@ async function main(argv) {
   return finish();
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+/* ポータルの .claude/skills/ は正本へのリンクで、import.meta.url はリンクの先（実体）を指す。
+   打たれた道も実体まで辿ってから比べる。そろえないと、何も測らないまま exit 0 で終わる */
+if (process.argv[1] && pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url) {
   main(process.argv.slice(2)).then((code) => process.exit(code))
     .catch((e) => { console.error(`⛔ 測れませんでした: ${e.stack ?? e.message}`); process.exit(2); });
 }
