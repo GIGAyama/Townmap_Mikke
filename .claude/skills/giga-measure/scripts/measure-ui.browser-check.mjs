@@ -102,6 +102,16 @@ test('測れなかったときは 2 で終わる（何も描かれていない�
   }
 });
 
+test('下へ送ると現れるところも測る（見えないまま飛ばして、合格にしない）', () => {
+  const dir = app({ 'index.html': page(`<h1>x</h1><div style="height:3000px"></div><button id="later" style="width:20px;height:20px;opacity:0">x</button>
+<script>new IntersectionObserver((seen) => { if (seen[0].isIntersecting) seen[0].target.style.opacity = 1; }).observe(document.getElementById('later'));</script>`) });
+  try {
+    const r = measure(dir);
+    assert.equal(r.code, 1, r.text);
+    assert.match(r.text, /#later/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('--click で辿った先の画面を測る', () => {
   const dir = app({ 'index.html': page('<button id="open" style="width:48px;height:48px" onclick="document.getElementById(\'s2\').hidden=false;this.hidden=true">▶</button><section id="s2" hidden><button id="tiny" style="width:20px;height:20px">x</button></section>') });
   try {
