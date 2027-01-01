@@ -40,7 +40,7 @@ docs/note/
 一つ目は note。書き手が手で貼る。画像も手で上げる。
 
 二つ目は `giga-school.com/apps/<slug>/` の紹介ページ。旗艦リポジトリ
-`GIGAyama/GIGAyama.github.io` の GitHub Actions が、毎朝6時17分に各アプリの
+`GIGAyama/GIGAyama.github.io` の GitHub Actions が、毎朝（と、その半日後に）各アプリの
 `docs/note/*-note-article.md` を GitHub API で取ってきて、HTML に組み直している
 （`tools/build-articles.mjs`）。記事は書きかえられない。見出しと画像の位置が
 そのまま出る。見出しには `s-1` `s-3` の id が振られ、目次と、記事の中を探せる
@@ -77,24 +77,18 @@ docs/note/
 推測で付けると、学校が誤った前提で導入を決めることになるため。
 だから導入手順の節に、アカウントの要否と記録の残り先を、その言葉で書く。
 
-### 画像が本当に読めるかを確かめる
+### 画像は、記事が指す名前でぜんぶ置く
 
-紹介ページは、画像をアプリのサブドメインから読む。ただし Vite で `dist/` だけを
-配っているリポジトリは `docs/note/images/` が配信物に入らない。いま31本のうち11本が
-これに当たり、`raw.githubusercontent.com` に切り替わったうえで、SNS のカード画像が
-サイト共通の絵に落ちている。
+紹介ページは、画像をアプリのサブドメインから読む。Vite で `dist/` だけを配っている
+リポジトリは `docs/note/images/` が配信物に入らないので読めないが、そのぶんは
+**ポータルが自分で控えを作り、そこから出す。** SNS のカード画像も、読めないときは
+トップのカードの画面写真から作る。アプリの側ですることは無い。
 
-納品前に、1枚目の画像の URL をたたいて確かめる。
-
-```bash
-# ルートに CNAME があるリポジトリ
-curl -sI https://<slug>.giga-school.com/docs/note/images/01-home.png | head -1
-# docs/CNAME があるリポジトリ
-curl -sI https://<slug>.giga-school.com/note/images/01-home.png | head -1
-```
-
-届かないなら、README にそう書く。1枚目だけを配信物（`public/` など）に足せば、
-数百KBでカード画像が戻る。
+⚠️ **1枚でも足りないと、控えから出すアプリでは記事ごと出ない**（前の日のページの
+まま残り、ポータルの Issue「🔴 朝の組み直しで、更新できなかったものがあります」に
+アプリの名前とわけが出る）。サブドメインから出すアプリでは、割れた絵のまま公開される。
+入れ忘れは `scripts/lint-article.mjs` が見る。大文字と小文字の違いは、Mac や Windows の
+手元では見つからないので、自分の目で合わせる。
 
 ## 途中から始めるとき
 
